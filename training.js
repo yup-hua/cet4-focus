@@ -10,7 +10,7 @@
     if(kind!=='listening')return list;
     const chosen=formats.some(([id])=>id===format)?format:'all';
     const rank={dialogue:0,short:1,long:2};
-    return list.filter(l=>chosen==='all'||formatOf(l)===chosen).sort((a,b)=>rank[formatOf(a)]-rank[formatOf(b)]);
+    return list.filter(l=>chosen==='all'||formatOf(l)===chosen).sort((a,b)=>Number(b.source==='local-material')-Number(a.source==='local-material')||rank[formatOf(a)]-rank[formatOf(b)]);
   }
   function grade(lesson,answers){
     if(!lesson||!Array.isArray(lesson.questions)||!Array.isArray(answers))throw new Error('Invalid exercise');
@@ -23,12 +23,12 @@
     return {kind,answers:answers.slice(),score:result.score,total:result.total,completedAt:now.toISOString(),attempts:(previous?.attempts||0)+1};
   }
   function renderCatalog(data,kind,records={},format='all'){
-    const list=lessons(data,kind,format),isListening=kind==='listening',isLocal=list.some(l=>l.source==='local-material'),done=list.filter(l=>records[l.id]).length;
+    const list=lessons(data,kind,format),isListening=kind==='listening',localCount=list.filter(l=>l.source==='local-material').length;
     const tabs=isListening?`<div class="listening-filters" role="group" aria-label="按听力篇幅筛选">${formats.map(([id,label])=>`<button data-action="listening-filter" data-format="${id}" aria-pressed="${format===id}" class="${format===id?'active':''}">${label}<span>${lessons(data,kind,id).length}</span></button>`).join('')}</div>`:'';
-    return `${tabs}<div class="exercise-overview"><span><b>${list.length}</b> ${isLocal?'套本地练习':'篇原创练习'}</span><span><b>${done}</b> 篇已完成</span><span>${isLocal?'资料保存在当前浏览器':'从段落中找到答案'}</span></div><div class="lesson-grid">${list.map((lesson,i)=>{
+    return `${tabs}<div class="lesson-grid">${list.map((lesson,i)=>{
       const r=records[lesson.id];
       return `<article class="lesson-tile"><div class="lesson-number ${isListening?'audio-tile':''}">${isListening?'◖))':'Aa'}<small>${h(lesson.id.split('-').pop()||String(i+1).padStart(2,'0'))}</small></div><div class="lesson-tile-body"><div class="lesson-tags">${isListening?`<span class="format-tag ${formatOf(lesson)}">${formatLabel(lesson)}</span>`:''}<span>${h(lesson.topic)}</span><span>${h(lesson.difficulty)}</span>${lesson.audioVoices?`<span>${h(lesson.audioVoices)}</span>`:''}${r?`<span class="completed-tag">已完成 ${r.score}/${r.total}</span>`:''}</div><h2>${h(lesson.title)}</h2><p>${h(lesson.subtitle)}</p><div class="lesson-meta">${lesson.questions.length} 道题 · ${isListening?h(lesson.durationHint||'约 1 分钟'):lesson.body.trim().split(/\s+/).length+' 词'}</div><button class="lesson-start" data-action="open-exercise" data-kind="${kind}" data-id="${h(lesson.id)}">${r?'查看上次结果':'开始练习'} <span>↗</span></button></div></article>`;
-    }).join('')}</div><div class="note-row"><i>ⓘ</i><span>${isLocal?'配套原音频可反复播放；提交后查看答案解析与听力原文。':'文章与题目为原创训练内容。提交后提供答案、中文解析和原文定位。'}</span></div>`;
+    }).join('')}</div><div class="note-row"><i>ⓘ</i><span>${isListening?localCount?`列表中已并入 ${localCount} 套本地听力资料；配套原音频可反复播放，资料仅保存在当前浏览器。`:'音频可反复播放；提交后提供答案解析和听力原文。':'文章与题目为原创训练内容。提交后提供答案、中文解析和原文定位。'}</span></div>`;
   }
   function renderLesson(lesson,kind,attempt,rate=1){
     const isListening=kind==='listening',submitted=attempt.submitted,answers=attempt.answers;
