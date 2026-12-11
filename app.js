@@ -71,6 +71,7 @@ document.addEventListener('click',e=>{const button=e.target.closest('[data-actio
   case'exam-year':examYear=d.year;render();break;
   case'listening-filter':if(['all','dialogue','short','long'].includes(d.format)){listeningFilter=d.format;page='listening';render();}break;
   case'submit-exercise':submitExercise();break;
+  case'show-listening-questions':if(training?.kind==='listening'){training.showQuestions=true;render();}break;
   case'retry-exercise':if(training)openExercise(training.kind,training.id,true);break;
   case'next-exercise':nextExercise();break;
   case'retry-practice-load':loadExercises();break;
@@ -122,13 +123,13 @@ function trainingList(kind){
 function currentExercise(){return training?P.lessons(exerciseData,training.kind).find(x=>x.id===training.id):null;}
 function openExercise(kind,id,fresh=false){
  const lesson=P.lessons(exerciseData,kind).find(x=>x.id===id);if(!lesson){toast('这篇练习还没有加载，请稍后重试');return;}
- if(fresh||!training||training.id!==id||training.kind!==kind){const old=state.exerciseRecords[id];const reusable=!fresh&&old?.answers.length===lesson.questions.length&&old.answers.every(Number.isInteger);training={kind,id,answers:reusable?old.answers.slice():lesson.questions.map(()=>null),submitted:!!reusable};}
+ if(fresh||!training||training.id!==id||training.kind!==kind){const old=state.exerciseRecords[id];const reusable=!fresh&&old?.answers.length===lesson.questions.length&&old.answers.every(Number.isInteger);training={kind,id,answers:reusable?old.answers.slice():lesson.questions.map(()=>null),submitted:!!reusable,showQuestions:!!reusable};}
  page='exercise';render(true);
 }
 function exercisePage(){const lesson=currentExercise();return lesson?P.renderLesson(lesson,training.kind,training,listeningRate):trainingList('listening');}
 function submitExercise(){const lesson=currentExercise();if(!lesson||training.submitted)return;try{const result=P.record(lesson,training.kind,training.answers,state.exerciseRecords[lesson.id]);state={...state,exerciseRecords:{...state.exerciseRecords,[lesson.id]:result}};save();training.submitted=true;render(true);}catch(error){toast(error.message);const missing=training.answers.findIndex(x=>!Number.isInteger(x));const field=$('#question-'+missing+' input');if(field&&typeof field.focus==='function')field.focus();}}
 function nextExercise(){if(!training)return;const current=currentExercise();let list=P.lessons(exerciseData,training.kind,training.kind==='listening'?listeningFilter:'all');if(current?.source==='local-material')list=P.lessons(exerciseData,training.kind,'all').filter(x=>x.source==='local-material');const i=list.findIndex(x=>x.id===training.id);const next=list[(i+1)%list.length];if(next)openExercise(training.kind,next.id);}
-function bindExerciseAudio(){if(page!=='exercise'||training?.kind!=='listening')return;const audio=$('#listening-audio');if(!audio||typeof audio.addEventListener!=='function')return;audio.playbackRate=listeningRate;audio.addEventListener('loadedmetadata',()=>{audio.playbackRate=listeningRate;});audio.addEventListener('error',()=>{const message=$('#audio-error');if(message)message.hidden=false;});}
+function bindExerciseAudio(){if(page!=='exercise'||training?.kind!=='listening')return;const audio=$('#listening-audio');if(!audio||typeof audio.addEventListener!=='function')return;audio.playbackRate=listeningRate;audio.addEventListener('loadedmetadata',()=>{audio.playbackRate=listeningRate;});audio.addEventListener('ended',()=>{if(training&&!training.showQuestions){training.showQuestions=true;render();}});audio.addEventListener('error',()=>{const message=$('#audio-error');if(message)message.hidden=false;});}
 async function loadExercises(){if(exerciseLoading)return;exerciseLoading=true;exerciseError='';try{const r=await fetch('data/practice.json?v=20261106-7');if(!r.ok)throw new Error('练习内容暂未加载，请检查网络后重试。');const data=await r.json();if(!Array.isArray(data.listening)||!Array.isArray(data.reading))throw new Error('练习数据格式有误。');try{localListeningLessons=await window.LocalListening.loadLessons();}catch(error){localListeningError=error.message||'读取本地听力资料失败';}exerciseData={...data,listening:[...data.listening,...localListeningLessons]};}catch(e){exerciseError=e.message;}finally{exerciseLoading=false;if(words.length&&['today','listening','reading','exercise'].includes(page))render();}}
 loadExercises();
 
